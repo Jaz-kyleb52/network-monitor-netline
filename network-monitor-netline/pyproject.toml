@@ -1,0 +1,24 @@
+[project]
+name = "netline"
+version = "0.1.0"
+description = "Monitor de red en tiempo real con dashboard web"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "psutil>=6.0.0",
+    "ping3>=4.0.4",
+    "python-dotenv>=1.0.0",
+    "websockets>=13.0",
+]
+
+[project.scripts]
+netline = "netline.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/netline"]

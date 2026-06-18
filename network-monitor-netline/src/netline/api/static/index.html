@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Netline — Monitor de Red</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1e2d45;
+      --accent: #3b82f6;
+      --accent2: #06b6d4;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --text-dim: #64748b;
+      --font: 'Inter', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      background: linear-gradient(90deg, #0f172a, #111827);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+    }
+
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 0 20px rgba(59, 130, 246, .4);
+    }
+
+    .logo h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+    }
+
+    .logo span {
+      color: var(--accent2);
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      background: rgba(16, 185, 129, .1);
+      border: 1px solid rgba(16, 185, 129, .3);
+      border-radius: 999px;
+      padding: .35rem .9rem;
+      font-size: .8rem;
+      color: var(--green);
+    }
+
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1)
+      }
+
+      50% {
+        opacity: .5;
+        transform: scale(.85)
+      }
+    }
+
+    /* ── Layout ── */
+    main {
+      padding: 1.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── Stat Cards ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      transition: transform .2s, border-color .2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: .75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: .5rem;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .stat-sub {
+      font-size: .8rem;
+      color: var(--text-dim);
+      margin-top: .25rem;
+    }
+
+    .good {
+      color: var(--green);
+    }
+
+    .warn {
+      color: var(--yellow);
+    }
+
+    .bad {
+      color: var(--red);
+    }
+
+    /* ── Panels ── */
+    .panel-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .9rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      font-size: .85rem;
+      font-weight: 600;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .panel-body {
+      padding: 1.25rem;
+    }
+
+    /* ── Charts ── */
+    .chart-wrap {
+      position: relative;
+      height: 180px;
+    }
+
+    /* ── Ping table ── */
+    .ping-grid {
+      display: flex;
+      flex-direction: column;
+      gap: .6rem;
+    }
+
+    .ping-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: .7rem 1rem;
+      border: 1px solid transparent;
+      transition: border-color .2s;
+    }
+
+    .ping-row:hover {
+      border-color: var(--border);
+    }
+
+    .ping-host {
+      font-family: var(--mono);
+      font-size: .85rem;
+      color: var(--accent2);
+    }
+
+    .ping-badges {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: .75rem;
+      font-family: var(--mono);
+      padding: .25rem .6rem;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    .badge-lat {
+      background: rgba(59, 130, 246, .15);
+      color: var(--accent);
+    }
+
+    .badge-loss {
+      background: rgba(239, 68, 68, .12);
+      color: var(--red);
+    }
+
+    .badge-ok {
+      background: rgba(16, 185, 129, .15);
+      color: var(--green);
+    }
+
+    /* ── Bandwidth table ── */
+    .bw-grid {
+      display: flex;
+      flex-direction: column;
+      gap: .6rem;
+    }
+
+    .bw-row {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: .7rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+    }
+
+    .bw-iface {
+      font-family: var(--mono);
+      font-size: .82rem;
+      color: var(--text-dim);
+    }
+
+    .bw-bars {
+      display: flex;
+      flex-direction: column;
+      gap: .25rem;
+    }
+
+    .bw-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-size: .78rem;
+    }
+
+    .bw-bar-label {
+      width: 28px;
+      color: var(--text-dim);
+    }
+
+    .bw-track {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bw-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width .5s ease;
+    }
+
+    .fill-up {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    .fill-dn {
+      background: linear-gradient(90deg, var(--green), #34d399);
+    }
+
+    .bw-val {
+      width: 80px;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: .78rem;
+    }
+
+    /* ── Device Scanner ── */
+    .scan-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .scan-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .9rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn-scan {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: .45rem 1.1rem;
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      font-family: var(--font);
+    }
+
+    .btn-scan:hover {
+      opacity: .9;
+    }
+
+    .btn-scan:active {
+      transform: scale(.97);
+    }
+
+    .btn-scan:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: .75rem;
+      padding: 1.25rem;
+    }
+
+    .device-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .9rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      transition: border-color .2s;
+    }
+
+    .device-card:hover {
+      border-color: var(--accent);
+    }
+
+    .device-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, .15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .device-ip {
+      font-family: var(--mono);
+      font-size: .85rem;
+      color: var(--accent2);
+    }
+
+    .device-name {
+      font-size: .78rem;
+      color: var(--text-dim);
+      margin-top: .15rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .device-lat {
+      font-size: .75rem;
+      font-family: var(--mono);
+      color: var(--green);
+    }
+
+    .scan-empty {
+      padding: 2rem;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: .9rem;
+    }
+
+    /* ── Add host ── */
+    .host-form {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+    }
+
+    .host-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: .4rem .8rem;
+      font-size: .82rem;
+      font-family: var(--mono);
+      outline: none;
+      transition: border-color .2s;
+      width: 180px;
+    }
+
+    .host-input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-add {
+      background: rgba(59, 130, 246, .2);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 8px;
+      padding: .4rem .9rem;
+      font-size: .82rem;
+      cursor: pointer;
+      transition: background .2s;
+      font-family: var(--font);
+      font-weight: 500;
+    }
+
+    .btn-add:hover {
+      background: rgba(59, 130, 246, .35);
+    }
+
+    @media (max-width: 900px) {
+      .panel-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 1rem;
+      }
+
+      header {
+        padding: .75rem 1rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+
+    <div id="conn-status" class="status-pill">
+      <div class="pulse"></div>
+      <span>Conectando…</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Stat Cards -->
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Latencia promedio</div>
+        <div class="stat-value good" id="avg-latency">—</div>
+        <div class="stat-sub" id="avg-latency-sub">esperando datos…</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pérdida de paquetes</div>
+        <div class="stat-value" id="packet-loss">—</div>
+        <div class="stat-sub" id="packet-loss-sub">promedio de hosts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Velocidad ↑ Upload</div>
+        <div class="stat-value" id="speed-up">—</div>
+        <div class="stat-sub">Kbps total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Velocidad ↓ Download</div>
+        <div class="stat-value" id="speed-dn">—</div>
+        <div class="stat-sub">Kbps total</div>
+      </div>
+    </div>
+
+    <!-- Charts + Ping -->
+    <div class="panel-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Latencia en tiempo real</div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap"><canvas id="latencyChart"></canvas></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Estado de hosts</div>
+          <div class="host-form">
+            <input id="host-input" class="host-input" type="text" placeholder="8.8.4.4" />
+            <button class="btn-add" onclick="addHost()">+ Agregar</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="ping-grid" id="ping-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bandwidth -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Interfaces de red — Ancho de banda</div>
+      </div>
+      <div class="panel-body">
+        <div class="bw-grid" id="bw-grid"></div>
+      </div>
+    </div>
+
+    <!-- Device Scanner -->
+    <div class="scan-panel">
+      <div class="scan-header">
+        <div class="panel-title">Dispositivos en la red local <small id="subnet-label"
+            style="color:var(--text-dim);font-weight:400;margin-left:.5rem;"></small></div>
+        <button class="btn-scan" id="btn-scan" onclick="startScan()">Escanear red</button>
+      </div>
+      <div id="device-grid" class="device-grid">
+        <div class="scan-empty">Haz clic en "Escanear red" para descubrir dispositivos en tu LAN.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ── Chart setup ────────────────────────────────────────────────────────────
+    const MAX_POINTS = 60;
+    const COLORS = ['#3b82f6', '#06b6d4', '#f59e0b', '#10b981', '#a78bfa', '#f43f5e'];
+    const chartLabels = [];
+    const chartDatasets = {};
+
+    const latencyChart = new Chart(document.getElementById('latencyChart'), {
+      type: 'line',
+      data: { labels: chartLabels, datasets: [] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#475569', maxTicksLimit: 8 }, grid: { color: '#1e2d45' } },
+          y: { ticks: { color: '#475569', callback: v => v + 'ms' }, grid: { color: '#1e2d45' }, beginAtZero: true }
+        }
+      }
+    });
+
+    function pushLatencyPoint(pings) {
+      const t = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      chartLabels.push(t);
+      if (chartLabels.length > MAX_POINTS) chartLabels.shift();
+
+      pings.forEach((p, i) => {
+        if (!chartDatasets[p.host]) {
+          const ds = {
+            label: p.host, data: [],
+            borderColor: COLORS[i % COLORS.length],
+            backgroundColor: COLORS[i % COLORS.length] + '22',
+            borderWidth: 2, pointRadius: 0, tension: 0.4, fill: false
+          };
+          chartDatasets[p.host] = ds;
+          latencyChart.data.datasets.push(ds);
+        }
+        const ds = chartDatasets[p.host];
+        ds.data.push(p.success ? p.latency_ms : null);
+        if (ds.data.length > MAX_POINTS) ds.data.shift();
+      });
+      latencyChart.update('none');
+    }
+
+    // ── Ping grid ──────────────────────────────────────────────────────────────
+    function renderPingGrid(pings, stats) {
+      const grid = document.getElementById('ping-grid');
+      const statsMap = {};
+      (stats || []).forEach(s => statsMap[s.host] = s);
+
+      grid.innerHTML = pings.map(p => {
+        const s = statsMap[p.host] || {};
+        const latClass = !p.success ? 'bad' : p.latency_ms < 50 ? 'good' : p.latency_ms < 120 ? 'warn' : 'bad';
+        const latText = p.success ? p.latency_ms.toFixed(1) + ' ms' : 'Timeout';
+        const lossText = (s.loss_pct != null ? s.loss_pct : '—') + '%';
+        return `
+      <div class="ping-row">
+        <span class="ping-host">${p.host}</span>
+        <div class="ping-badges">
+          <span class="badge badge-lat ${latClass}">${latText}</span>
+          <span class="badge badge-loss">${lossText} loss</span>
+          <span class="badge badge-ok">${p.success ? '✓' : '✗'}</span>
+        </div>
+      </div>`;
+      }).join('');
+    }
+
+    // ── Bandwidth grid ─────────────────────────────────────────────────────────
+    const MAX_BW = 10240; // 10 Mbps reference
+    function renderBwGrid(snapshots) {
+      const grid = document.getElementById('bw-grid');
+      const active = snapshots.filter(s => s.speed_sent_kbps > 0 || s.speed_recv_kbps > 0 || s.bytes_recv > 0);
+      if (!active.length) { grid.innerHTML = '<div style="color:var(--text-dim);font-size:.85rem">No hay actividad de red.</div>'; return; }
+
+      grid.innerHTML = active.map(s => {
+        const upPct = Math.min(100, (s.speed_sent_kbps / MAX_BW) * 100);
+        const dnPct = Math.min(100, (s.speed_recv_kbps / MAX_BW) * 100);
+        const fmtKbps = v => v >= 1024 ? (v / 1024).toFixed(2) + ' Mbps' : v.toFixed(1) + ' Kbps';
+        return `
+      <div class="bw-row">
+        <div class="bw-iface">${s.interface}</div>
+        <div class="bw-bars">
+          <div class="bw-bar-wrap">
+            <span class="bw-bar-label">↑</span>
+            <div class="bw-track"><div class="bw-fill fill-up" style="width:${upPct}%"></div></div>
+            <span class="bw-val">${fmtKbps(s.speed_sent_kbps)}</span>
+          </div>
+          <div class="bw-bar-wrap">
+            <span class="bw-bar-label">↓</span>
+            <div class="bw-track"><div class="bw-fill fill-dn" style="width:${dnPct}%"></div></div>
+            <span class="bw-val">${fmtKbps(s.speed_recv_kbps)}</span>
+          </div>
+        </div>
+      </div>`;
+      }).join('');
+    }
+
+    // ── Summary cards ──────────────────────────────────────────────────────────
+    function renderSummary(ping, stats, bw) {
+      // Latency
+      const latencies = ping.filter(p => p.success).map(p => p.latency_ms);
+      if (latencies.length) {
+        const avg = latencies.reduce((a, b) => a + b, 0) / latencies.length;
+        const el = document.getElementById('avg-latency');
+        el.textContent = avg.toFixed(1) + ' ms';
+        el.className = 'stat-value ' + (avg < 50 ? 'good' : avg < 120 ? 'warn' : 'bad');
+        document.getElementById('avg-latency-sub').textContent = `${latencies.length} host(s) activos`;
+      }
+      // Packet loss
+      if (stats && stats.length) {
+        const avgLoss = stats.reduce((a, s) => a + (s.loss_pct || 0), 0) / stats.length;
+        const lossEl = document.getElementById('packet-loss');
+        lossEl.textContent = avgLoss.toFixed(1) + '%';
+        lossEl.className = 'stat-value ' + (avgLoss < 5 ? 'good' : avgLoss < 20 ? 'warn' : 'bad');
+      }
+      // Bandwidth totals
+      const totalUp = bw.reduce((a, s) => a + s.speed_sent_kbps, 0);
+      const totalDn = bw.reduce((a, s) => a + s.speed_recv_kbps, 0);
+      const fmtKbps = v => v >= 1024 ? (v / 1024).toFixed(2) + ' Mbps' : v.toFixed(0) + ' Kbps';
+      document.getElementById('speed-up').textContent = fmtKbps(totalUp);
+      document.getElementById('speed-dn').textContent = fmtKbps(totalDn);
+    }
+
+    // ── WebSocket ──────────────────────────────────────────────────────────────
+    let ws;
+    function connect() {
+      ws = new WebSocket(`ws://${location.host}/ws`);
+      ws.onopen = () => {
+        document.getElementById('conn-status').innerHTML = '<div class="pulse"></div><span>En línea</span>';
+        document.getElementById('conn-status').style.background = 'rgba(16,185,129,.1)';
+        document.getElementById('conn-status').style.borderColor = 'rgba(16,185,129,.3)';
+        document.getElementById('conn-status').style.color = 'var(--green)';
+      };
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.type === 'metrics') {
+          renderPingGrid(data.ping, data.ping_stats);
+          renderBwGrid(data.bandwidth);
+          renderSummary(data.ping, data.ping_stats, data.bandwidth);
+          pushLatencyPoint(data.ping);
+        }
+      };
+      ws.onclose = () => {
+        document.getElementById('conn-status').innerHTML = '<div class="pulse" style="background:var(--red)"></div><span>Desconectado</span>';
+        setTimeout(connect, 3000);
+      };
+    }
+    connect();
+
+    // ── Add host ───────────────────────────────────────────────────────────────
+    async function addHost() {
+      const input = document.getElementById('host-input');
+      const host = input.value.trim();
+      if (!host) return;
+      const current = Object.keys(chartDatasets);
+      const hosts = [...new Set([...current, host])];
+      await fetch('/api/hosts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hosts }) });
+      input.value = '';
+    }
+
+    // ── Device scan ────────────────────────────────────────────────────────────
+    async function startScan() {
+      const btn = document.getElementById('btn-scan');
+      btn.disabled = true; btn.textContent = 'Escaneando…';
+      const grid = document.getElementById('device-grid');
+      grid.innerHTML = '<div class="scan-empty">Escaneando la red local, esto puede tardar 30–60 s…</div>';
+      try {
+        const res = await fetch('/api/scan', { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('subnet-label').textContent = data.subnet;
+        if (!data.devices.length) {
+          grid.innerHTML = '<div class="scan-empty">No se encontraron dispositivos.</div>';
+        } else {
+          grid.innerHTML = data.devices.map(d => `
+        <div class="device-card">
+          <div class="device-icon">💻</div>
+          <div>
+            <div class="device-ip">${d.ip}</div>
+            <div class="device-name">${d.hostname}</div>
+            <div class="device-lat">${d.latency_ms != null ? d.latency_ms.toFixed(0) + ' ms' : ''}</div>
+          </div>
+        </div>`).join('');
+        }
+      } catch (e) {
+        grid.innerHTML = '<div class="scan-empty">❌ Error al escanear.</div>';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Escanear red';
+      }
+    }
+  </script>
+</body>
+
+</html>
